@@ -9,7 +9,7 @@ from .models import (
     CreateRoomRequest,
     FinalizeRoundRequest,
     JoinRoomRequest,
-    SelectQuestionsRequest,
+    SelectCategoriesRequest,
     StartRoundRequest,
     SubmitAnswerRequest,
 )
@@ -30,10 +30,16 @@ async def list_questions() -> dict:
     return {"questions": questions}
 
 
+@router.get("/categories")
+async def list_categories() -> dict:
+    categories = await store.get_categories()
+    return {"categories": categories}
+
+
 @router.post("/rooms")
 async def create_room(payload: CreateRoomRequest) -> dict:
     room, host_id = await store.create_room(
-        payload.host_name, payload.selected_question_ids
+        payload.host_name, payload.selected_category_ids
     )
     await manager.broadcast_room(room.id, {"type": "room_update", "room": room.model_dump()})
     return {"room": room, "player_id": host_id}
@@ -58,10 +64,10 @@ async def join_room(room_id: str, payload: JoinRoomRequest) -> dict:
     return {"room": room, "player_id": player_id}
 
 
-@router.post("/rooms/{room_id}/questions")
-async def select_questions(room_id: str, payload: SelectQuestionsRequest) -> dict:
+@router.post("/rooms/{room_id}/categories")
+async def select_categories(room_id: str, payload: SelectCategoriesRequest) -> dict:
     try:
-        room = await store.select_questions(room_id, payload.question_ids)
+        room = await store.select_categories(room_id, payload.category_ids)
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     await manager.broadcast_room(room_id, {"type": "room_update", "room": room.model_dump()})

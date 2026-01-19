@@ -1,0 +1,30 @@
+categories:
+  - label: Integers
+    questions:
+      - prompt: "Pick a whole number."
+        answer_groups: []
+      - prompt: "Name a number between 1 and 10."
+        answer_groups: []
+      - prompt: "Name a negative number."
+        answer_groups: []
+  - label: Group Theory
+    questions:
+      - prompt: "Name a group."
+        answer_groups:
+          - label: "Trivial group"
+            aliases:
+              - trivial
+              - trivial group
+              - the trivial group
+              - unit group
+              - group with one element
+  - label: Topology
+    questions:
+      - prompt: "Name a topological space."
+        answer_groups:
+          - label: "Real line"
+            aliases:
+              - R
+              - real numbers
+              - the real line
+              - reals

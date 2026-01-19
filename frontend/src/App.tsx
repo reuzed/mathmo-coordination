@@ -3,18 +3,13 @@ import {
   adjustRound,
   createRoom,
   finalizeRound,
-  getQuestions,
+  getCategories,
   joinRoom,
-  selectQuestions,
   startRound,
   submitAnswer,
 } from "./lib/api";
 import { createRoomSocket } from "./lib/ws";
-import type { Question, RoomState, RoundState } from "./types";
-
-type View = "lobby" | "game" | "results" | "admin";
-
-const views: View[] = ["lobby", "game", "results", "admin"];
+import type { Category, RoomState, RoundState } from "./types";
 
 function getCurrentRound(room: RoomState | null): RoundState | null {
   if (!room?.current_round_id) {
@@ -35,9 +30,8 @@ function formatSeconds(value: number | null) {
 function App() {
   const [room, setRoom] = useState<RoomState | null>(null);
   const [playerId, setPlayerId] = useState<string | null>(null);
-  const [view, setView] = useState<View>("lobby");
-  const [questions, setQuestions] = useState<Question[]>([]);
-  const [selectedQuestionIds, setSelectedQuestionIds] = useState<string[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([]);
   const [hostName, setHostName] = useState("");
   const [joinName, setJoinName] = useState("");
   const [joinRoomId, setJoinRoomId] = useState("");
@@ -51,14 +45,16 @@ function App() {
   const currentRound = getCurrentRound(room);
   const isHost = room?.host_id === playerId;
   const player = room && playerId ? room.players[playerId] : null;
+  const roomQuestions = room?.questions ?? [];
+  const showResults = currentRound?.status === "finalized";
 
   useEffect(() => {
     let mounted = true;
-    getQuestions()
+    getCategories()
       .then((data) => {
         if (mounted) {
-          setQuestions(data);
-          setSelectedQuestionIds(data.map((question) => question.id));
+          setCategories(data);
+          setSelectedCategoryIds(data.map((category) => category.id));
         }
       })
       .catch((err: Error) => setError(err.message));
@@ -85,18 +81,9 @@ function App() {
 
   useEffect(() => {
     if (room) {
-      setSelectedQuestionIds(room.selected_question_ids);
+      setSelectedCategoryIds(room.selected_category_ids);
     }
-  }, [room?.selected_question_ids?.join("|")]);
-
-  useEffect(() => {
-    if (!currentRound) {
-      return;
-    }
-    if (currentRound.status === "finalized") {
-      setView("results");
-    }
-  }, [currentRound?.status]);
+  }, [room?.selected_category_ids?.join("|")]);
 
   const timeLeft = useMemo(() => {
     if (!currentRound?.start_time) {
@@ -124,10 +111,9 @@ function App() {
   const handleCreateRoom = async () => {
     setError(null);
     try {
-      const result = await createRoom(hostName.trim(), selectedQuestionIds);
+      const result = await createRoom(hostName.trim(), selectedCategoryIds);
       setRoom(result.room);
       setPlayerId(result.player_id);
-      setView("game");
     } catch (err) {
       setError((err as Error).message);
     }
@@ -139,20 +125,6 @@ function App() {
       const result = await joinRoom(joinRoomId.trim(), joinName.trim());
       setRoom(result.room);
       setPlayerId(result.player_id);
-      setView("game");
-    } catch (err) {
-      setError((err as Error).message);
-    }
-  };
-
-  const handleSelectQuestions = async () => {
-    if (!room) {
-      return;
-    }
-    setError(null);
-    try {
-      const result = await selectQuestions(room.id, selectedQuestionIds);
-      setRoom(result.room);
     } catch (err) {
       setError((err as Error).message);
     }
@@ -166,7 +138,6 @@ function App() {
     try {
       const result = await startRound(room.id, questionId, duration);
       setRoom(result.room);
-      setView("game");
     } catch (err) {
       setError((err as Error).message);
     }
@@ -194,7 +165,6 @@ function App() {
     try {
       const result = await finalizeRound(room.id, currentRound.id);
       setRoom(result.room);
-      setView("results");
     } catch (err) {
       setError((err as Error).message);
     }
@@ -227,8 +197,8 @@ function App() {
             <h1 className="text-lg font-semibold text-slate-900">
               Mathmo Coordination
             </h1>
-            <p className="text-sm text-slate-500">
-              Clean coordination game for mathematicians
+            <p className="text-sm text-indigo-600">
+              Try and guess the same as everyone else.
             </p>
           </div>
           <div className="text-sm text-slate-500">
@@ -251,28 +221,12 @@ function App() {
           </div>
         ) : null}
 
-        <div className="mb-6 flex flex-wrap gap-2">
-          {views.map((item) => (
-            <button
-              key={item}
-              onClick={() => setView(item)}
-              className={`rounded-full border px-4 py-1 text-sm ${
-                view === item
-                  ? "border-slate-900 bg-slate-900 text-white"
-                  : "border-slate-200 bg-white text-slate-600 hover:border-slate-400"
-              }`}
-            >
-              {item}
-            </button>
-          ))}
-        </div>
-
-        {view === "lobby" ? (
+        {!room ? (
           <section className="grid gap-6 md:grid-cols-2">
             <div className="rounded-lg border border-slate-200 bg-white p-6">
               <h2 className="text-lg font-semibold text-slate-900">Create room</h2>
               <p className="mt-1 text-sm text-slate-500">
-                Start a room and select question themes before inviting others.
+                Start a room and select the categories you want to play.
               </p>
               <label className="mt-4 block text-sm font-medium text-slate-700">
                 Host name
@@ -285,26 +239,28 @@ function App() {
               />
               <div className="mt-4">
                 <p className="text-sm font-medium text-slate-700">
-                  Questions to include
+                  Categories to include
                 </p>
                 <div className="mt-2 space-y-2">
-                  {questions.map((question) => (
+                  {categories.map((category) => (
                     <label
-                      key={question.id}
+                      key={category.id}
                       className="flex items-center gap-2 text-sm text-slate-600"
                     >
                       <input
                         type="checkbox"
-                        checked={selectedQuestionIds.includes(question.id)}
+                        checked={selectedCategoryIds.includes(category.id)}
                         onChange={() => {
-                          setSelectedQuestionIds((prev) =>
-                            prev.includes(question.id)
-                              ? prev.filter((id) => id !== question.id)
-                              : [...prev, question.id],
+                          setSelectedCategoryIds((prev) =>
+                            prev.includes(category.id)
+                              ? prev.filter((id) => id !== category.id)
+                              : [...prev, category.id],
                           );
                         }}
                       />
-                      <span>{question.category}: {question.prompt}</span>
+                      <span>
+                        {category.label} ({category.questions.length} questions)
+                      </span>
                     </label>
                   ))}
                 </div>
@@ -352,7 +308,7 @@ function App() {
           </section>
         ) : null}
 
-        {view === "game" ? (
+        {room ? (
           <section className="grid gap-6 lg:grid-cols-3">
             <div className="rounded-lg border border-slate-200 bg-white p-6 lg:col-span-2">
               <div className="flex items-center justify-between">
@@ -417,7 +373,7 @@ function App() {
                         className="mt-1 w-full rounded-md border border-slate-200 px-3 py-2 text-sm"
                       >
                         <option value="">Next selected question</option>
-                        {questions.map((question) => (
+                        {roomQuestions.map((question) => (
                           <option key={question.id} value={question.id}>
                             {question.category}: {question.prompt}
                           </option>
@@ -444,14 +400,6 @@ function App() {
                     >
                       Start round
                     </button>
-                    {room ? (
-                      <button
-                        onClick={handleSelectQuestions}
-                        className="rounded-md border border-slate-300 px-4 py-2 text-sm text-slate-700"
-                      >
-                        Save question list
-                      </button>
-                    ) : null}
                     {currentRound ? (
                       <button
                         onClick={handleFinalize}
@@ -500,115 +448,108 @@ function App() {
                   ) : null}
                 </ul>
               </div>
-            </div>
-          </section>
-        ) : null}
+              {showResults ? (
+                <div className="mt-8 border-t border-slate-200 pt-6">
+                  <div>
+                    <h3 className="text-sm font-semibold text-slate-700">
+                      Round results
+                    </h3>
+                    <p className="text-sm text-slate-500">
+                      {currentRound?.question.prompt ?? "No round to show."}
+                    </p>
+                  </div>
+                  {currentRound?.groups ? (
+                    <div className="mt-4 grid gap-4 md:grid-cols-2">
+                      {Object.values(currentRound.groups).map((group) => (
+                        <div
+                          key={group.group_id}
+                          className="rounded-md border border-slate-200 p-4"
+                        >
+                          <h4 className="text-sm font-semibold text-slate-900">
+                            {group.group_label}
+                          </h4>
+                          <p className="text-xs text-slate-500">
+                            {group.player_ids.length} players
+                          </p>
+                          <ul className="mt-3 space-y-1 text-sm text-slate-600">
+                            {group.player_ids.map((id) => (
+                              <li key={id}>
+                                {room?.players[id]?.name ?? id}
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="mt-4 text-sm text-slate-500">
+                      No results yet.
+                    </p>
+                  )}
 
-        {view === "results" ? (
-          <section className="rounded-lg border border-slate-200 bg-white p-6">
-            <div className="flex items-center justify-between">
-      <div>
-                <h2 className="text-lg font-semibold text-slate-900">Results</h2>
-                <p className="text-sm text-slate-500">
-                  {currentRound?.question.prompt ?? "No round to show."}
-                </p>
-      </div>
-              {isHost && currentRound ? (
-                <button
-                  onClick={handleFinalize}
-                  className="rounded-md border border-slate-300 px-4 py-2 text-sm text-slate-700"
-                >
-                  Recompute groups
-        </button>
+                  <div className="mt-6 rounded-md border border-slate-200 bg-slate-50 p-4">
+                    <h4 className="text-sm font-semibold text-slate-700">
+                      Adjust groupings
+                    </h4>
+                    <p className="text-xs text-slate-500">
+                      Anyone can move answers into the right group once the
+                      timer ends.
+                    </p>
+                    {currentRound?.submissions ? (
+                      <div className="mt-4 space-y-3">
+                        {Object.values(currentRound.submissions).map(
+                          (submission) => (
+                            <div
+                              key={submission.player_id}
+                              className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-slate-200 bg-white p-3"
+                            >
+                              <div>
+                                <p className="text-sm font-medium text-slate-900">
+                                  {room?.players[submission.player_id]?.name ??
+                                    submission.player_id}
+                                </p>
+                                <p className="text-xs text-slate-500">
+                                  Answer: {submission.raw_answer || "(no answer)"}
+                                </p>
+                              </div>
+                              <select
+                                value={
+                                  adjustments[submission.player_id] ??
+                                  submission.group_id
+                                }
+                                onChange={(event) =>
+                                  setAdjustments((prev) => ({
+                                    ...prev,
+                                    [submission.player_id]: event.target.value,
+                                  }))
+                                }
+                                className="rounded-md border border-slate-200 px-3 py-2 text-sm"
+                              >
+                                {groupOptions.map(([id, label]) => (
+                                  <option key={id} value={id}>
+                                    {label}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          ),
+                        )}
+                        <button
+                          onClick={handleAdjust}
+                          className="rounded-md bg-slate-900 px-4 py-2 text-sm text-white"
+                        >
+                          Apply adjustments
+                        </button>
+                      </div>
+                    ) : (
+                      <p className="mt-3 text-sm text-slate-500">
+                        No submissions to adjust yet.
+                      </p>
+                    )}
+                  </div>
+                </div>
               ) : null}
             </div>
-            {currentRound?.groups ? (
-              <div className="mt-6 grid gap-4 md:grid-cols-2">
-                {Object.values(currentRound.groups).map((group) => (
-                  <div
-                    key={group.group_id}
-                    className="rounded-md border border-slate-200 p-4"
-                  >
-                    <h3 className="text-sm font-semibold text-slate-900">
-                      {group.group_label}
-                    </h3>
-                    <p className="text-xs text-slate-500">
-                      {group.player_ids.length} players
-                    </p>
-                    <ul className="mt-3 space-y-1 text-sm text-slate-600">
-                      {group.player_ids.map((id) => (
-                        <li key={id}>{room?.players[id]?.name ?? id}</li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="mt-4 text-sm text-slate-500">No results yet.</p>
-            )}
-          </section>
-        ) : null}
-
-        {view === "admin" ? (
-          <section className="rounded-lg border border-slate-200 bg-white p-6">
-            <h2 className="text-lg font-semibold text-slate-900">
-              Manual grouping
-            </h2>
-            <p className="text-sm text-slate-500">
-              Adjust player groupings if the automatic normalization missed the
-              intent.
-            </p>
-            {currentRound?.submissions ? (
-              <div className="mt-6 space-y-4">
-                {Object.values(currentRound.submissions).map((submission) => (
-                  <div
-                    key={submission.player_id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-slate-200 p-3"
-                  >
-                    <div>
-                      <p className="text-sm font-medium text-slate-900">
-                        {room?.players[submission.player_id]?.name ??
-                          submission.player_id}
-                      </p>
-                      <p className="text-xs text-slate-500">
-                        Answer: {submission.raw_answer || "(no answer)"}
-        </p>
-      </div>
-                    <select
-                      value={
-                        adjustments[submission.player_id] ??
-                        submission.group_id
-                      }
-                      onChange={(event) =>
-                        setAdjustments((prev) => ({
-                          ...prev,
-                          [submission.player_id]: event.target.value,
-                        }))
-                      }
-                      className="rounded-md border border-slate-200 px-3 py-2 text-sm"
-                    >
-                      {groupOptions.map(([id, label]) => (
-                        <option key={id} value={id}>
-                          {label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                ))}
-                {isHost ? (
-                  <button
-                    onClick={handleAdjust}
-                    className="rounded-md bg-slate-900 px-4 py-2 text-sm text-white"
-                  >
-                    Apply adjustments
-                  </button>
-                ) : null}
-              </div>
-            ) : (
-              <p className="mt-4 text-sm text-slate-500">
-                No submissions to adjust yet.
-              </p>
-            )}
           </section>
         ) : null}
       </main>

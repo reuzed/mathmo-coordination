@@ -4,10 +4,14 @@ import asyncio
 import re
 import time
 import uuid
+from decimal import Decimal, InvalidOperation
+from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
+import yaml
+
 from .models import (
-    AnswerGroup,
+    Category,
     GroupResult,
     Player,
     Question,
@@ -18,12 +22,36 @@ from .models import (
 
 _NON_WORD_RE = re.compile(r"[^\w\s]+", re.UNICODE)
 _MULTI_SPACE_RE = re.compile(r"\s+")
+_NUMBER_RE = re.compile(r"^[+-]?\d+(?:\.\d+)?$")
+_STOP_WORDS = {"the", "and", "or"}
+
+
+def _canonicalize_number(text: str) -> str:
+    candidate = text.replace(",", "")
+    if not _NUMBER_RE.match(candidate):
+        return text
+    try:
+        value = Decimal(candidate)
+    except InvalidOperation:
+        return text
+    if value == value.to_integral():
+        return str(int(value))
+    normalized = format(value.normalize(), "f")
+    if "." in normalized:
+        normalized = normalized.rstrip("0").rstrip(".")
+    return normalized
 
 
 def normalize_answer(text: str) -> str:
     cleaned = text.strip().lower()
     cleaned = _NON_WORD_RE.sub(" ", cleaned)
     cleaned = _MULTI_SPACE_RE.sub(" ", cleaned).strip()
+    if cleaned:
+        parts = cleaned.split()
+        while parts and parts[0] in _STOP_WORDS:
+            parts.pop(0)
+        cleaned = " ".join(parts)
+    cleaned = _canonicalize_number(cleaned)
     return cleaned or "(no answer)"
 
 
@@ -67,67 +95,83 @@ def compute_scores(groups: Dict[str, GroupResult]) -> Dict[str, int]:
     return scores
 
 
-def sample_questions() -> List[Question]:
-    return [
-        Question(
-            id="numbers-01",
-            category="Integers",
-            prompt="Pick a whole number.",
-            answer_groups=[],
-        ),
-        Question(
-            id="group-01",
-            category="Group Theory",
-            prompt="Name a group.",
-            answer_groups=[
-                AnswerGroup(
-                    id="trivial-group",
-                    label="Trivial group",
-                    aliases=[
-                        "trivial",
-                        "trivial group",
-                        "the trivial group",
-                        "unit group",
-                        "group with one element",
-                    ],
+def _slugify(text: str) -> str:
+    cleaned = normalize_answer(text)
+    cleaned = cleaned.replace(" ", "-")
+    cleaned = re.sub(r"[^a-z0-9\-]+", "", cleaned)
+    return cleaned or uuid.uuid4().hex[:6]
+
+
+def _unique_id(base: str, existing: set[str]) -> str:
+    candidate = base
+    counter = 1
+    while candidate in existing:
+        counter += 1
+        candidate = f"{base}-{counter}"
+    existing.add(candidate)
+    return candidate
+
+
+def load_categories() -> Tuple[List[Category], List[Question]]:
+    data_path = Path(__file__).resolve().parent / "data" / "questions.yml"
+    payload = yaml.safe_load(data_path.read_text(encoding="utf-8"))
+    categories: List[Category] = []
+    questions: List[Question] = []
+    category_ids: set[str] = set()
+    question_ids: set[str] = set()
+    group_ids: set[str] = set()
+    for category in payload.get("categories", []):
+        label = category["label"]
+        category_id = _unique_id(_slugify(label), category_ids)
+        category_questions: List[Question] = []
+        for item in category.get("questions", []):
+            question_id = _unique_id(_slugify(item["prompt"]), question_ids)
+            answer_groups = []
+            for group in item.get("answer_groups", []):
+                group_id = _unique_id(_slugify(group["label"]), group_ids)
+                answer_groups.append(
+                    {
+                        "id": group_id,
+                        "label": group["label"],
+                        "aliases": group.get("aliases", []),
+                    }
                 )
-            ],
-        ),
-        Question(
-            id="topology-01",
-            category="Topology",
-            prompt="Name a topological space.",
-            answer_groups=[
-                AnswerGroup(
-                    id="real-line",
-                    label="Real line",
-                    aliases=["R", "real numbers", "the real line", "reals"],
-                )
-            ],
-        ),
-    ]
+            question = Question(
+                id=question_id,
+                category_id=category_id,
+                category=label,
+                prompt=item["prompt"],
+                answer_groups=answer_groups,
+            )
+            category_questions.append(question)
+            questions.append(question)
+        categories.append(Category(id=category_id, label=label, questions=category_questions))
+    return categories, questions
 
 
 class GameStateStore:
     def __init__(self) -> None:
         self._rooms: Dict[str, RoomState] = {}
-        self._questions: List[Question] = sample_questions()
+        self._categories: List[Category]
+        self._questions: List[Question]
+        self._categories, self._questions = load_categories()
         self._lock = asyncio.Lock()
 
     async def create_room(
-        self, host_name: str, selected_question_ids: Optional[List[str]] = None
+        self, host_name: str, selected_category_ids: Optional[List[str]] = None
     ) -> Tuple[RoomState, str]:
         async with self._lock:
             room_id = self._new_id()
             host_id = self._new_id()
             questions = self._questions
-            question_ids = selected_question_ids or [q.id for q in questions]
+            category_ids = selected_category_ids or [c.id for c in self._categories]
             room = RoomState(
                 id=room_id,
                 host_id=host_id,
                 players={},
+                categories=self._categories,
                 questions=questions,
-                selected_question_ids=question_ids,
+                selected_category_ids=category_ids,
                 rounds={},
                 leaderboard={},
             )
@@ -152,6 +196,10 @@ class GameStateStore:
         async with self._lock:
             return list(self._questions)
 
+    async def get_categories(self) -> List[Category]:
+        async with self._lock:
+            return list(self._categories)
+
     async def set_player_connected(
         self, room_id: str, player_id: str, connected: bool
     ) -> RoomState:
@@ -162,10 +210,10 @@ class GameStateStore:
                 player.connected = connected
             return room
 
-    async def select_questions(self, room_id: str, question_ids: List[str]) -> RoomState:
+    async def select_categories(self, room_id: str, category_ids: List[str]) -> RoomState:
         async with self._lock:
             room = self._get_room(room_id)
-            room.selected_question_ids = question_ids
+            room.selected_category_ids = category_ids
             return room
 
     async def start_round(
@@ -266,7 +314,7 @@ class GameStateStore:
                     return question
             raise ValueError("Question not found.")
         for question in room.questions:
-            if question.id in room.selected_question_ids:
+            if question.category_id in room.selected_category_ids:
                 if not any(
                     round_state.question.id == question.id
                     for round_state in room.rounds.values()

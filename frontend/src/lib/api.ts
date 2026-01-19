@@ -1,4 +1,4 @@
-import type { Question, RoomState } from "../types";
+import type { Category, Question, RoomState } from "../types";
 
 const API_BASE = import.meta.env.VITE_API_BASE ?? "http://localhost:8000/api";
 
@@ -22,10 +22,15 @@ export async function getQuestions(): Promise<Question[]> {
   return data.questions;
 }
 
-export async function createRoom(hostName: string, questionIds: string[]) {
+export async function getCategories(): Promise<Category[]> {
+  const data = await request<{ categories: Category[] }>("/categories");
+  return data.categories;
+}
+
+export async function createRoom(hostName: string, categoryIds: string[]) {
   return request<{ room: RoomState; player_id: string }>("/rooms", {
     method: "POST",
-    body: JSON.stringify({ host_name: hostName, selected_question_ids: questionIds }),
+    body: JSON.stringify({ host_name: hostName, selected_category_ids: categoryIds }),
   });
 }
 
@@ -40,10 +45,10 @@ export async function getRoom(roomId: string) {
   return request<{ room: RoomState }>(`/rooms/${roomId}`);
 }
 
-export async function selectQuestions(roomId: string, questionIds: string[]) {
-  return request<{ room: RoomState }>(`/rooms/${roomId}/questions`, {
+export async function selectCategories(roomId: string, categoryIds: string[]) {
+  return request<{ room: RoomState }>(`/rooms/${roomId}/categories`, {
     method: "POST",
-    body: JSON.stringify({ question_ids: questionIds }),
+    body: JSON.stringify({ category_ids: categoryIds }),
   });
 }
 

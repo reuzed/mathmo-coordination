@@ -6,9 +6,16 @@ export type AnswerGroup = {
 
 export type Question = {
   id: string;
+  category_id: string;
   category: string;
   prompt: string;
   answer_groups: AnswerGroup[];
+};
+
+export type Category = {
+  id: string;
+  label: string;
+  questions: Question[];
 };
 
 export type Player = {
@@ -47,8 +54,9 @@ export type RoomState = {
   id: string;
   host_id: string;
   players: Record<string, Player>;
+  categories: Category[];
   questions: Question[];
-  selected_question_ids: string[];
+  selected_category_ids: string[];
   rounds: Record<string, RoundState>;
   current_round_id: string | null;
   leaderboard: Record<string, number>;
