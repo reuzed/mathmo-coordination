@@ -1,12 +1,51 @@
 categories:
   - label: Integers
     questions:
-      - prompt: "Pick a whole number."
+      - prompt: "Name a natural number"
         answer_groups: []
-      - prompt: "Name a number between 1 and 10."
+      - prompt: "Name an integer"
         answer_groups: []
-      - prompt: "Name a negative number."
+      - prompt: "Name an irrational number"
         answer_groups: []
+      - prompt: "Name a rational number that is not an integer"
+        answer_groups: []
+      - prompt: "Name a transcendental number"
+        answer_groups: []
+      - prompt: "Name a complex number"
+        answer_groups: []
+      - prompt: "Name a complex number that is not real"
+        answer_groups: []
+      - prompt: "Name a complex number that is not pure imaginary"
+        answer_groups: []
+      - prompt: "Name a complex number that is neither real nor pure imaginary"
+        answer_groups: []
+      - prompt: "Name a prime number."
+        answer_groups: []
+      - prompt: "Name a perfect number."
+        answer_groups: []
+      - prompt: "Name a number between e and pi."
+        answer_groups: []
+      - prompt: "Name a number between 11 and 14."
+        answer_groups: []
+      - prompt: "Pick one: -7, 42, 3.14, -0.5, 128, -23"
+        answer_groups: []
+      - prompt: "Name a power of 2"
+        answer_groups: []
+      - prompt: "Name a number strictly greater than 100"
+        answer_groups: []
+  - label: Functions
+    questions:
+      - prompt: "Name a function."
+        answer_groups: []
+      - prompt: "Name a function from the reals to the reals"
+        answer_groups: []
+      - prompt: "Name a function from the reals to the reals that is not continuous."
+        answer_groups: []
+      - prompt: "Name a function from the reals to the reals that is not differentiable."
+        answer_groups: []
+      - prompt: "Name a function from the reals to the reals that is not integrable."
+        answer_groups: []
+      - prompt: "Name a function from the naturals to the naturals that is not linear"
   - label: Group Theory
     questions:
       - prompt: "Name a group."
@@ -18,6 +57,56 @@ categories:
               - the trivial group
               - unit group
               - group with one element
+      - prompt: "Name an abelian group."
+        answer_groups: []
+      - prompt: "Name an non-abelian group."
+        answer_groups: []
+      - prompt: "Name a simple group."
+        answer_groups: []
+      - prompt: "Name a non-abelian simple group."
+        answer_groups: []
+      - prompt: "Name an infinite group."
+        answer_groups: []
+  - label: Linear Algebra
+    questions:
+      - prompt: "Name a vector."
+        answer_groups: []
+      - prompt: "Name a 3 dimensional vector"
+        answer_groups: []
+      - prompt: "Name a 3 dimensional nonzero vector"
+        answer_groups: []
+      - prompt: "Name a matrix."
+        answer_groups: []
+      - prompt: "Name a 2 dimensional non-zero matrix"
+        answer_groups: []
+      - prompt: "Name a 3 dimensional matrix of rank 2"
+        answer_groups: []
+      - prompt: "Name a 3 dimensional matrix that contains neither 0 nor 1"
+        answer_groups: []
+      - prompt: "Name an infinite dimensional vector space."
+        answer_groups: []
+      - prompt: "Name a linear transformation from functions [0,1] -> R to R"
+        answer_groups: []
+      - prompt: "Name a linear transformation from integrable functions [0,1] -> R to R"
+        answer_groups: []
+  - label: Algebra
+    questions:
+      - prompt: "Name a ring"
+        answer_groups: []
+      - prompt: "Name a field"
+        answer_groups: []
+      - prompt: "Name an ideal of a ring."
+        answer_groups: []
+      - prompt: "Name an infinite field"
+        answer_groups: []
+      - prompt: "Name a vector space"
+        answer_groups: []
+      - prompt: "Name an infinite dimensional vector space."
+        answer_groups: []
+      - prompt: "Name a module."
+        answer_groups: []
+      - prompt: "Name a category."
+        answer_groups: []
   - label: Topology
     questions:
       - prompt: "Name a topological space."
@@ -28,3 +117,42 @@ categories:
               - real numbers
               - the real line
               - reals
+      - prompt: "Name a connected topological space."
+        answer_groups: []
+      - prompt: "Name a disconnected topological space."
+        answer_groups: []
+      - prompt: "Name a compact topological space."
+        answer_groups: []
+      - prompt: "Name a non-compact topological space."
+        answer_groups: []
+      - prompt: "Name a metric space"
+        answer_groups: []
+      - prompt: "Name a surface"
+        answer_groups: []
+      - prompt: "Name a non-orientable surface"
+        answer_groups: []
+      - prompt: "Name a surface with genus at least 1"
+        answer_groups: []
+      - prompt: "Name a knot."
+        answer_groups: []
+  - label: Geometry
+    questions:
+      - prompt: "Name a polygon."
+        answer_groups: []
+      - prompt: "Name a conic section."
+        answer_groups: []
+      - prompt: "Name a quadrilateral."
+        answer_groups: []
+      - prompt: "Name a type of triangle."
+        answer_groups: []
+      - prompt: "Write down an angle."
+        answer_groups: []
+      - prompt: "Write down a length."
+        answer_groups: []
+      - prompt: "Name a platonic solid."
+        answer_groups: []
+      - prompt: "Name a circle theorem"
+        answer_groups: []
+      - prompt: "Name a type of transformation."
+        answer_groups: []
+      

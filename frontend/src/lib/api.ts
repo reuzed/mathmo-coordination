@@ -27,10 +27,18 @@ export async function getCategories(): Promise<Category[]> {
   return data.categories;
 }
 
-export async function createRoom(hostName: string, categoryIds: string[]) {
+export async function createRoom(
+  hostName: string,
+  categoryIds: string[],
+  orderMode: "sequential" | "random",
+) {
   return request<{ room: RoomState; player_id: string }>("/rooms", {
     method: "POST",
-    body: JSON.stringify({ host_name: hostName, selected_category_ids: categoryIds }),
+    body: JSON.stringify({
+      host_name: hostName,
+      selected_category_ids: categoryIds,
+      order_mode: orderMode,
+    }),
   });
 }
 

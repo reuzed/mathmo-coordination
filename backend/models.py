@@ -50,7 +50,7 @@ class RoundState(BaseModel):
     question: Question
     status: Literal["pending", "active", "revealing", "finalized"] = "pending"
     start_time: Optional[float] = None
-    duration_seconds: int = 45
+    duration_seconds: int = 10
     submissions: Dict[str, Submission] = Field(default_factory=dict)
     groups: Dict[str, GroupResult] = Field(default_factory=dict)
     scores: Dict[str, int] = Field(default_factory=dict)
@@ -64,6 +64,7 @@ class RoomState(BaseModel):
     categories: List[Category] = Field(default_factory=list)
     questions: List[Question] = Field(default_factory=list)
     selected_category_ids: List[str] = Field(default_factory=list)
+    order_mode: Literal["sequential", "random"] = "sequential"
     rounds: Dict[str, RoundState] = Field(default_factory=dict)
     current_round_id: Optional[str] = None
     leaderboard: Dict[str, int] = Field(default_factory=dict)
@@ -72,6 +73,7 @@ class RoomState(BaseModel):
 class CreateRoomRequest(BaseModel):
     host_name: str
     selected_category_ids: List[str] = Field(default_factory=list)
+    order_mode: Literal["sequential", "random"] = "sequential"
 
 
 class JoinRoomRequest(BaseModel):

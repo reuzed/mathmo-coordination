@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import random
 import re
 import time
 import uuid
@@ -158,7 +159,10 @@ class GameStateStore:
         self._lock = asyncio.Lock()
 
     async def create_room(
-        self, host_name: str, selected_category_ids: Optional[List[str]] = None
+        self,
+        host_name: str,
+        selected_category_ids: Optional[List[str]] = None,
+        order_mode: str = "sequential",
     ) -> Tuple[RoomState, str]:
         async with self._lock:
             room_id = self._new_id()
@@ -172,6 +176,7 @@ class GameStateStore:
                 categories=self._categories,
                 questions=questions,
                 selected_category_ids=category_ids,
+                order_mode=order_mode if order_mode in {"sequential", "random"} else "sequential",
                 rounds={},
                 leaderboard={},
             )
@@ -231,7 +236,7 @@ class GameStateStore:
                 question=question,
                 status="active",
                 start_time=time.time(),
-                duration_seconds=duration_seconds or 45,
+                duration_seconds=duration_seconds or 10,
             )
             room.rounds[round_id] = round_state
             room.current_round_id = round_id
@@ -245,6 +250,8 @@ class GameStateStore:
             round_state = self._get_round(room, round_id)
             if round_state.status != "active":
                 raise ValueError("Round is not active.")
+            if player_id in round_state.submissions:
+                raise ValueError("Answer already submitted.")
             if round_state.start_time:
                 elapsed = time.time() - round_state.start_time
                 if elapsed > round_state.duration_seconds:
@@ -259,8 +266,6 @@ class GameStateStore:
                 group_id=group_id,
                 group_label=group_label,
             )
-            if len(round_state.submissions) >= len(room.players):
-                self._finalize_round_locked(room, round_state)
             return round_state
 
     async def finalize_round(self, room_id: str, round_id: str) -> RoundState:
@@ -313,16 +318,26 @@ class GameStateStore:
                 if question.id == question_id:
                     return question
             raise ValueError("Question not found.")
-        for question in room.questions:
-            if question.category_id in room.selected_category_ids:
-                if not any(
-                    round_state.question.id == question.id
-                    for round_state in room.rounds.values()
-                ):
-                    return question
-        if room.questions:
-            return room.questions[0]
-        raise ValueError("No questions available.")
+        available = [
+            question
+            for question in room.questions
+            if question.category_id in room.selected_category_ids
+            and not any(
+                round_state.question.id == question.id
+                for round_state in room.rounds.values()
+            )
+        ]
+        if not available:
+            available = [
+                question
+                for question in room.questions
+                if question.category_id in room.selected_category_ids
+            ]
+        if not available:
+            raise ValueError("No questions available.")
+        if room.order_mode == "random":
+            return random.choice(available)
+        return available[0]
 
     def _get_room(self, room_id: str) -> RoomState:
         room = self._rooms.get(room_id)

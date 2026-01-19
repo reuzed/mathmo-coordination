@@ -57,6 +57,7 @@ export type RoomState = {
   categories: Category[];
   questions: Question[];
   selected_category_ids: string[];
+  order_mode: "sequential" | "random";
   rounds: Record<string, RoundState>;
   current_round_id: string | null;
   leaderboard: Record<string, number>;

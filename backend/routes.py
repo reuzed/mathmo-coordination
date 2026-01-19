@@ -39,7 +39,7 @@ async def list_categories() -> dict:
 @router.post("/rooms")
 async def create_room(payload: CreateRoomRequest) -> dict:
     room, host_id = await store.create_room(
-        payload.host_name, payload.selected_category_ids
+        payload.host_name, payload.selected_category_ids, payload.order_mode
     )
     await manager.broadcast_room(room.id, {"type": "room_update", "room": room.model_dump()})
     return {"room": room, "player_id": host_id}
