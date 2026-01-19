@@ -1,0 +1,92 @@
+import type { Question, RoomState } from "../types";
+
+const API_BASE = import.meta.env.VITE_API_BASE ?? "http://localhost:8000/api";
+
+async function request<T>(path: string, options?: RequestInit): Promise<T> {
+  const response = await fetch(`${API_BASE}${path}`, {
+    headers: {
+      "Content-Type": "application/json",
+      ...(options?.headers ?? {}),
+    },
+    ...options,
+  });
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}));
+    throw new Error(error.detail ?? "Request failed");
+  }
+  return response.json() as Promise<T>;
+}
+
+export async function getQuestions(): Promise<Question[]> {
+  const data = await request<{ questions: Question[] }>("/questions");
+  return data.questions;
+}
+
+export async function createRoom(hostName: string, questionIds: string[]) {
+  return request<{ room: RoomState; player_id: string }>("/rooms", {
+    method: "POST",
+    body: JSON.stringify({ host_name: hostName, selected_question_ids: questionIds }),
+  });
+}
+
+export async function joinRoom(roomId: string, name: string) {
+  return request<{ room: RoomState; player_id: string }>(`/rooms/${roomId}/join`, {
+    method: "POST",
+    body: JSON.stringify({ name }),
+  });
+}
+
+export async function getRoom(roomId: string) {
+  return request<{ room: RoomState }>(`/rooms/${roomId}`);
+}
+
+export async function selectQuestions(roomId: string, questionIds: string[]) {
+  return request<{ room: RoomState }>(`/rooms/${roomId}/questions`, {
+    method: "POST",
+    body: JSON.stringify({ question_ids: questionIds }),
+  });
+}
+
+export async function startRound(
+  roomId: string,
+  questionId: string | null,
+  durationSeconds: number | null,
+) {
+  return request<{ room: RoomState }>(`/rooms/${roomId}/rounds/start`, {
+    method: "POST",
+    body: JSON.stringify({
+      question_id: questionId,
+      duration_seconds: durationSeconds,
+    }),
+  });
+}
+
+export async function submitAnswer(
+  roomId: string,
+  roundId: string,
+  playerId: string,
+  answer: string,
+) {
+  return request<{ room: RoomState }>(`/rooms/${roomId}/rounds/${roundId}/submit`, {
+    method: "POST",
+    body: JSON.stringify({ player_id: playerId, answer }),
+  });
+}
+
+export async function finalizeRound(roomId: string, roundId: string) {
+  return request<{ room: RoomState }>(`/rooms/${roomId}/rounds/${roundId}/finalize`, {
+    method: "POST",
+    body: JSON.stringify({ force: true }),
+  });
+}
+
+export async function adjustRound(
+  roomId: string,
+  roundId: string,
+  adjustments: Record<string, string>,
+) {
+  return request<{ room: RoomState }>(`/rooms/${roomId}/rounds/${roundId}/adjust`, {
+    method: "POST",
+    body: JSON.stringify({ adjustments }),
+  });
+}
