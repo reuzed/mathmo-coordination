@@ -29,6 +29,9 @@ function formatSeconds(value: number | null) {
 function App() {
   const [room, setRoom] = useState<RoomState | null>(null);
   const [playerId, setPlayerId] = useState<string | null>(null);
+  const [lobbyMode, setLobbyMode] = useState<"choose" | "create" | "join">(
+    "choose",
+  );
   const [categories, setCategories] = useState<Category[]>([]);
   const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([]);
   const [hostName, setHostName] = useState("");
@@ -42,6 +45,7 @@ function App() {
   const [adjustments, setAdjustments] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now());
+  const [isInitializing, setIsInitializing] = useState(true);
 
   const currentRound = getCurrentRound(room);
   const isHost = room?.host_id === playerId;
@@ -59,7 +63,12 @@ function App() {
           setSelectedCategoryIds(data.map((category) => category.id));
         }
       })
-      .catch((err: Error) => setError(err.message));
+      .catch((err: Error) => setError(err.message))
+      .finally(() => {
+        if (mounted) {
+          setIsInitializing(false);
+        }
+      });
     return () => {
       mounted = false;
     };
@@ -184,6 +193,32 @@ function App() {
     ? Object.entries(room.leaderboard).sort((a, b) => b[1] - a[1])
     : [];
 
+  if (isInitializing) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#1A202E]">
+        <div className="flex flex-col items-center gap-6">
+          <div className="relative">
+            <div className="h-16 w-16 animate-spin rounded-full border-4 border-[#DFD5A5]/20 border-t-[#DBAD6A]" />
+            <div className="absolute inset-0 flex items-center justify-center">
+              <div className="h-8 w-8 rounded-full bg-[#1A202E]" />
+            </div>
+          </div>
+          <div className="text-center">
+            <h1 className="text-xl font-semibold tracking-wide text-[#DFD5A5]">
+              Mathmo Coordination
+            </h1>
+            <p className="mt-2 text-sm text-[#DBAD6A]">
+              Waking up the server...
+            </p>
+            <p className="mt-1 text-xs text-[#DFD5A5]/50">
+              This may take a moment on first load
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-full bg-[#DFD5A5]">
       <header className="border-b border-[#CF995F]/40 bg-[#1A202E]">
@@ -216,9 +251,45 @@ function App() {
           </div>
         ) : null}
 
-        {!room ? (
+        {!room && lobbyMode === "choose" ? (
+          <section className="grid gap-6 md:grid-cols-2">
+            <button
+              type="button"
+              onClick={() => setLobbyMode("create")}
+              className="rounded-2xl border border-[#CF995F]/60 bg-[#DFD5A5] p-8 text-left shadow-[0_12px_30px_rgba(26,32,46,0.12)] transition hover:-translate-y-1 hover:border-[#628395]"
+            >
+              <h2 className="text-xl font-semibold text-[#1A202E]">
+                Create a room
+              </h2>
+              <p className="mt-2 text-sm text-[#628395]">
+                Host a game and pick the topics you want to include.
+              </p>
+            </button>
+            <button
+              type="button"
+              onClick={() => setLobbyMode("join")}
+              className="rounded-2xl border border-[#CF995F]/60 bg-[#DFD5A5] p-8 text-left shadow-[0_12px_30px_rgba(26,32,46,0.12)] transition hover:-translate-y-1 hover:border-[#628395]"
+            >
+              <h2 className="text-xl font-semibold text-[#1A202E]">
+                Join a room
+              </h2>
+              <p className="mt-2 text-sm text-[#628395]">
+                Enter a room code and jump straight into a live round.
+              </p>
+            </button>
+          </section>
+        ) : null}
+
+        {!room && lobbyMode === "create" ? (
           <section className="grid gap-6 md:grid-cols-2">
             <div className="rounded-2xl border border-[#CF995F]/50 bg-[#DFD5A5] p-6 shadow-[0_12px_30px_rgba(26,32,46,0.12)]">
+              <button
+                type="button"
+                onClick={() => setLobbyMode("choose")}
+                className="text-xs font-semibold text-[#628395] hover:text-[#1A202E]"
+              >
+                ← Back
+              </button>
               <h2 className="text-xl font-semibold text-[#1A202E]">Create room</h2>
               <p className="mt-1 text-sm text-[#628395]">
                 Start a room and select the categories you want to play.
@@ -238,26 +309,34 @@ function App() {
                 </p>
                 <div className="mt-2 space-y-2">
                   {categories.map((category) => (
-                    <label
+                    <button
                       key={category.id}
-                      className="flex items-center gap-2 text-sm text-[#1A202E]"
+                      type="button"
+                      aria-pressed={selectedCategoryIds.includes(category.id)}
+                      onClick={() => {
+                        setSelectedCategoryIds((prev) =>
+                          prev.includes(category.id)
+                            ? prev.filter((id) => id !== category.id)
+                            : [...prev, category.id],
+                        );
+                      }}
+                      className="flex w-full items-center justify-between gap-3 rounded-lg border border-[#96897B]/60 bg-[#DFD5A5] px-3 py-2 text-left text-sm text-[#1A202E] transition hover:border-[#628395]"
                     >
-                      <input
-                        type="checkbox"
-                        checked={selectedCategoryIds.includes(category.id)}
-                        onChange={() => {
-                          setSelectedCategoryIds((prev) =>
-                            prev.includes(category.id)
-                              ? prev.filter((id) => id !== category.id)
-                              : [...prev, category.id],
-                          );
-                        }}
-                        className="h-4 w-4 accent-[#628395]"
-                      />
-                      <span>
-                        {category.label} ({category.questions.length} questions)
+                      <span className="flex items-center gap-3">
+                        <span
+                          className={`flex h-5 w-5 items-center justify-center rounded-md border ${
+                            selectedCategoryIds.includes(category.id)
+                              ? "border-[#1A202E] bg-[#1A202E] text-[#DFD5A5]"
+                              : "border-[#96897B] bg-[#DFD5A5] text-transparent"
+                          }`}
+                        >
+                          ✓
+                        </span>
+                        <span>
+                          {category.label} ({category.questions.length} questions)
+                        </span>
                       </span>
-                    </label>
+                    </button>
                   ))}
                 </div>
               </div>
@@ -307,7 +386,19 @@ function App() {
               </button>
             </div>
 
+          </section>
+        ) : null}
+
+        {!room && lobbyMode === "join" ? (
+          <section className="grid gap-6 md:grid-cols-2">
             <div className="rounded-2xl border border-[#CF995F]/50 bg-[#DFD5A5] p-6 shadow-[0_12px_30px_rgba(26,32,46,0.12)]">
+              <button
+                type="button"
+                onClick={() => setLobbyMode("choose")}
+                className="text-xs font-semibold text-[#628395] hover:text-[#1A202E]"
+              >
+                ← Back
+              </button>
               <h2 className="text-xl font-semibold text-[#1A202E]">Join room</h2>
               <p className="mt-1 text-sm text-[#628395]">
                 Enter a room code and name to join a live game.
@@ -374,8 +465,8 @@ function App() {
                       </p>
                     </div>
                   ) : (
-                    <>
-                      <div>
+    <>
+      <div>
                         <label className="text-sm font-medium text-[#1A202E]">
                           Your answer
                         </label>
@@ -431,21 +522,32 @@ function App() {
                         Duration (seconds)
                       </label>
                       <input
-                        type="number"
-                        min={5}
+                        type="text"
+                        inputMode="numeric"
+                        pattern="[0-9]*"
                         value={duration}
-                        onChange={(event) => setDuration(Number(event.target.value))}
+                        onChange={(event) => {
+                          const next = event.target.value.trim();
+                          if (next === "") {
+                            setDuration(10);
+                            return;
+                          }
+                          const parsed = Number(next);
+                          if (!Number.isNaN(parsed)) {
+                            setDuration(parsed);
+                          }
+                        }}
                         className="mt-1 w-full rounded-lg border border-[#96897B] bg-[#DFD5A5] px-3 py-2 text-sm text-[#1A202E]"
                       />
                     </div>
-                  </div>
+      </div>
                   <div className="mt-3 flex flex-wrap gap-2">
                     <button
                       onClick={handleStartRound}
                       className="rounded-lg bg-[#1A202E] px-4 py-2 text-sm font-medium text-[#DFD5A5] shadow-sm transition hover:bg-[#628395]"
                     >
                       Start round
-                    </button>
+        </button>
                   </div>
                 </div>
               ) : null}

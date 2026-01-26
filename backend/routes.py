@@ -32,6 +32,8 @@ async def list_questions() -> dict:
 
 @router.get("/categories")
 async def list_categories() -> dict:
+    # TESTING: Simulate cold start delay - remove before deploying!
+    # await asyncio.sleep(3)
     categories = await store.get_categories()
     return {"categories": categories}
 
